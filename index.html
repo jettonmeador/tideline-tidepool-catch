@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tidepool Catch · Tideline Learning Studio</title>
+<meta name="description" content="Tidepool Catch: a pixel art arcade game for reviewing fractions in grades 4 and 5. Catch the shells that fit the rule.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body class="tl-base">
+<svg class="tp-defs" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M5 12h14M8 9l-3 3 3 3M16 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<a class="tl-skip" href="#stage">Skip to the game</a>
+
+<header class="tl-nav tp-nav" id="site-header">
+  <div class="tl-nav__inner">
+    <a class="tl-nav__brand" href="./">
+      <img class="tp-nav__wordmark" src="assets/logo/tideline-wordmark.svg" alt="Tideline Learning Studio" width="246" height="36">
+      <img class="tp-nav__mark" src="assets/logo/tideline-mark.svg" alt="Tideline Learning Studio" width="32" height="32">
+    </a>
+    <p class="tp-nav__title">Tidepool Catch</p>
+    <div class="tp-nav__controls">
+      <button type="button" class="tl-btn tl-btn--secondary tl-btn--sm" id="btn-pause" hidden aria-keyshortcuts="Escape">
+        <svg class="tp-icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="tp-btn-label">Pause</span>
+      </button>
+      <button type="button" class="tl-btn tl-btn--secondary tl-btn--sm tp-toggle" id="btn-sound" aria-pressed="true">
+        <svg class="tp-icon" aria-hidden="true"><use href="#i-sound"/></svg><span class="tp-btn-label">Sound <span class="tp-toggle__state" aria-hidden="true">On</span></span>
+      </button>
+      <button type="button" class="tl-btn tl-btn--secondary tl-btn--sm tp-toggle" id="btn-music" aria-pressed="false">
+        <svg class="tp-icon" aria-hidden="true"><use href="#i-music"/></svg><span class="tp-btn-label">Music <span class="tp-toggle__state" aria-hidden="true">Off</span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="tp-stage" id="stage" tabindex="-1" aria-label="Tidepool Catch">
+    <div class="tp-canvas-wrap" id="canvas-wrap">
+      <canvas id="game" width="320" height="180" role="img" aria-label="Play area: a hermit crab on the sand of a tide pool, with shells sinking through the water."></canvas>
+      <p class="tp-touch-hint" id="touch-hint" hidden><svg aria-hidden="true"><use href="#i-hand"/></svg> Drag anywhere to move. Tap to jump.</p>
+    </div>
+
+    <!-- Title -->
+    <div class="tp-screen" id="screen-title" data-screen>
+      <div class="tp-panel">
+        <div class="tp-hero">
+          <div>
+            <p class="tl-overline">Fractions review · Grades 4 and 5</p>
+            <h1 class="tl-h1" tabindex="-1">Tidepool <em>Catch</em></h1>
+          </div>
+          <div class="tp-hero__art" role="img" aria-label="A hermit crab carrying a basket"></div>
+        </div>
+        <p class="tl-lede">Shells sink through the tide pool, and each one carries a fraction. Walk the hermit crab under the shells that fit the rule and catch them in its basket.</p>
+        <div class="tl-btn-group tp-actions">
+          <button type="button" class="tl-btn tl-btn--primary" data-go="levels">Choose a level <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="howto">How to play</button>
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="scores">High scores</button>
+          <button type="button" class="tl-btn tl-btn--text" data-go="settings">Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Levels -->
+    <div class="tp-screen" id="screen-levels" data-screen hidden>
+      <div class="tp-panel tp-panel--wide">
+        <p class="tl-overline">Four levels</p>
+        <h2 class="tl-h2" tabindex="-1">Choose a level</h2>
+        <ul class="tp-levels" id="level-list"></ul>
+        <div class="tl-check-row">
+          <label class="tl-check"><input type="checkbox" data-setting="practice"> <span>Practice speed<span class="tp-check-hint">Shells sink slower. Scores are marked as practice.</span></span></label>
+        </div>
+        <div class="tl-btn-group tp-actions">
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="title"><svg aria-hidden="true"><use href="#i-back"/></svg> Back to start</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- How to play -->
+    <div class="tp-screen" id="screen-howto" data-screen hidden>
+      <div class="tp-panel">
+        <p class="tl-overline">How to play</p>
+        <h2 class="tl-h2" tabindex="-1">Catch the shells that fit the rule</h2>
+        <p class="tl-body">The sign at the top shows the rule and the target fraction. Move under a shell that fits and it drops into the basket. Each round lasts 75 seconds.</p>
+        <h3 class="tl-h5">Controls</h3>
+        <dl class="tp-keys">
+          <dt>Move</dt><dd><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>. On a touch screen, drag anywhere.</dd>
+          <dt>Jump</dt><dd><kbd>↑</kbd>, <kbd>W</kbd> or <kbd>Space</kbd>. On a touch screen, tap. Jumping catches shells sooner.</dd>
+          <dt>Pause</dt><dd><kbd>Esc</kbd> or <kbd>P</kbd>, or the Pause button. The game also pauses when you leave the tab.</dd>
+        </dl>
+        <h3 class="tl-h5">Scoring</h3>
+        <ul class="tp-list">
+          <li>You start with 3 bubbles. Catching a shell that does not fit the rule pops one. The round ends early if all 3 pop.</li>
+          <li>Catch shells that fit in a row to build a combo. Every 3 in a row adds to the multiplier, up to x4.</li>
+          <li>Letting a shell that fits sink to the sand does not pop a bubble, but it ends your combo.</li>
+          <li>At the end you see each miss as fraction bars, with a sentence that explains it.</li>
+        </ul>
+        <div class="tl-btn-group tp-actions">
+          <button type="button" class="tl-btn tl-btn--primary" data-go="levels">Choose a level <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="title"><svg aria-hidden="true"><use href="#i-back"/></svg> Back to start</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="tp-screen" id="screen-settings" data-screen hidden>
+      <div class="tp-panel">
+        <p class="tl-overline">Settings</p>
+        <h2 class="tl-h2" tabindex="-1">Settings</h2>
+        <fieldset class="tp-settings">
+          <legend>Sound</legend>
+          <label class="tl-check"><input type="checkbox" data-setting="sound"> <span>Sound effects<span class="tp-check-hint">Every sound also shows on screen, so you can play with sound off.</span></span></label>
+          <label class="tl-check"><input type="checkbox" data-setting="music"> <span>Music</span></label>
+        </fieldset>
+        <fieldset class="tp-settings">
+          <legend>Comfort</legend>
+          <label class="tl-check"><input type="checkbox" data-setting="reducedMotion"> <span>Reduce motion<span class="tp-check-hint">No screen shake, no flashing sparkles and no drifting bubbles.</span></span></label>
+          <label class="tl-check"><input type="checkbox" data-setting="practice"> <span>Practice speed<span class="tp-check-hint">Shells sink slower. Scores are marked as practice.</span></span></label>
+        </fieldset>
+        <fieldset class="tp-settings">
+          <legend>Scores on this device</legend>
+          <p class="tl-small">High scores are saved in this browser only.</p>
+          <button type="button" class="tl-btn tl-btn--secondary tl-btn--sm" id="btn-clear-scores">Clear high scores</button>
+          <p class="tl-small" id="clear-status" role="status"></p>
+        </fieldset>
+        <div class="tl-btn-group tp-actions">
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="back"><svg aria-hidden="true"><use href="#i-back"/></svg> Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Round intro -->
+    <div class="tp-screen" id="screen-intro" data-screen hidden>
+      <div class="tp-panel">
+        <p class="tl-overline" id="intro-overline">Level 1</p>
+        <h2 class="tl-h2" tabindex="-1" id="intro-title">Equal shells</h2>
+        <p class="tl-lede" id="intro-blurb"></p>
+        <aside class="tl-callout tl-callout--key">
+          <svg aria-hidden="true"><use href="#i-info"/></svg>
+          <p class="tl-callout__title">Example</p>
+          <p class="tl-callout__body" id="intro-example"></p>
+        </aside>
+        <p class="tl-small" id="intro-controls">Move with the arrow keys or A and D. Jump with Up, W or Space. Press Esc to pause.</p>
+        <div class="tl-btn-group tp-actions">
+          <button type="button" class="tl-btn tl-btn--primary" id="btn-start">Start round <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="levels"><svg aria-hidden="true"><use href="#i-back"/></svg> Choose another level</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Review -->
+    <div class="tp-screen" id="screen-review" data-screen hidden>
+      <div class="tp-panel tp-panel--wide">
+        <p class="tl-overline" id="review-overline">Level 1 · Round over</p>
+        <h2 class="tl-h2" tabindex="-1" id="review-title">Round over</h2>
+        <p class="tl-lede" id="review-reason"></p>
+        <dl class="tp-stats" id="review-stats"></dl>
+        <form class="tp-entry" id="entry-form" hidden novalidate>
+          <p class="tp-entry__title" id="entry-title">You made the high score table.</p>
+          <div class="tp-entry__row">
+            <div class="tl-field">
+              <label class="tl-label" for="entry-name">Your initials</label>
+              <p class="tl-hint" id="entry-hint">Three letters, A to Z.</p>
+              <input class="tl-input" id="entry-name" name="name" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="3" aria-describedby="entry-hint">
+              <p class="tl-error-msg" id="entry-error" hidden><svg aria-hidden="true"><use href="#i-x"/></svg> Enter exactly 3 letters.</p>
+            </div>
+            <button type="submit" class="tl-btn tl-btn--primary" id="entry-save">Save score</button>
+          </div>
+        </form>
+        <p class="tl-body" id="entry-saved" role="status" hidden></p>
+        <h3 class="tl-h4" id="review-misses-title">Your misses</h3>
+        <div id="review-misses"></div>
+        <svg class="tp-defs" aria-hidden="true" focusable="false">
+          <defs><pattern id="tp-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="tp-hatch-bg" width="6" height="6"/><line class="tp-hatch-line" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>
+        </svg>
+        <div class="tl-btn-group tp-actions">
+          <button type="button" class="tl-btn tl-btn--primary" id="btn-again">Play again <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="levels">Choose a level</button>
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="scores">High scores</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- High scores -->
+    <div class="tp-screen" id="screen-scores" data-screen hidden>
+      <div class="tp-panel tp-panel--wide">
+        <p class="tl-overline">Saved on this device</p>
+        <h2 class="tl-h2" tabindex="-1">High scores</h2>
+        <div class="tp-boards" id="boards"></div>
+        <div class="tl-btn-group tp-actions">
+          <button type="button" class="tl-btn tl-btn--primary" data-go="levels">Choose a level <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button type="button" class="tl-btn tl-btn--secondary" data-go="title"><svg aria-hidden="true"><use href="#i-back"/></svg> Back to start</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="tl-visually-hidden" id="announcer" aria-live="polite"></p>
+</main>
+
+<dialog class="tp-dialog" id="pause-dialog" aria-labelledby="pause-title">
+  <p class="tl-overline" id="pause-overline">Level 1</p>
+  <h2 class="tl-h3" id="pause-title" tabindex="-1">Paused</h2>
+  <p class="tl-body" id="pause-status"></p>
+  <fieldset class="tp-settings">
+    <legend>Settings</legend>
+    <label class="tl-check"><input type="checkbox" data-setting="sound"> <span>Sound effects</span></label>
+    <label class="tl-check"><input type="checkbox" data-setting="music"> <span>Music</span></label>
+    <label class="tl-check"><input type="checkbox" data-setting="reducedMotion"> <span>Reduce motion</span></label>
+  </fieldset>
+  <div class="tl-btn-group">
+    <button type="button" class="tl-btn tl-btn--primary" id="btn-resume">Resume</button>
+    <button type="button" class="tl-btn tl-btn--secondary" id="btn-restart">Restart round</button>
+    <button type="button" class="tl-btn tl-btn--text" id="btn-quit">Quit to levels</button>
+  </div>
+</dialog>
+
+<footer class="tp-footer" id="site-footer">
+  <div class="tp-footer__inner">
+    <img src="assets/logo/tideline-mark.svg" alt="" width="24" height="24">
+    <p class="tl-caption">Tideline Learning Studio · Tidepool Catch, fractions review for grades 4 and 5 · Scores stay on this device.</p>
+  </div>
+</footer>
+
+<script src="js/fractions.js"></script>
+<script src="js/core.js"></script>
+<script src="js/scores.js"></script>
+<script src="js/pixelfont.js"></script>
+<script src="js/sprites-data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
