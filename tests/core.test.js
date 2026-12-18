@@ -154,3 +154,93 @@ test("rounds are reproducible from the seed", () => {
   assert.equal(a.s.score, b.s.score);
   assert.deepEqual(a.log.targets, b.log.targets);
 });
+
+/* ---------- Milestone 2: input, missed shells, lively start -------------- */
+const idle = (s, frames, input = {}) => { for (let i = 0; i < frames; i++) C.step(s, 1 / 60, input); };
+
+test("one quick arrow-key tap moves a clear step, even in the countdown", () => {
+  for (const phase of ["countdown", "play"]) {
+    const s = C.createRound({ level: 1, seed: 3 });
+    if (phase === "play") idle(s, Math.ceil(C.COUNTDOWN * 60) + 2);
+    const x0 = s.crab.x;
+    C.step(s, 1 / 60, { tap: 1 });      // key down and up inside one frame
+    idle(s, 40);
+    assert.ok(Math.abs(s.crab.x - x0 - C.STEP) < 0.6, `${phase}: moved ${s.crab.x - x0}, want ${C.STEP}`);
+    assert.ok(C.STEP >= 12, "a step is easy to see");
+    C.step(s, 1 / 60, { tap: -1 }); idle(s, 40);
+    assert.ok(Math.abs(s.crab.x - x0) < 0.6, "a left tap steps back");
+  }
+});
+
+test("six quick taps add up to six steps", () => {
+  const s = C.createRound({ level: 1, seed: 3 });
+  const x0 = s.crab.x;
+  for (let i = 0; i < 6; i++) { C.step(s, 1 / 60, { tap: 1, right: true }); idle(s, 3); }
+  idle(s, 60);
+  assert.ok(Math.abs(s.crab.x - x0 - 6 * C.STEP) < 0.6, `moved ${s.crab.x - x0}`);
+});
+
+test("holding a key walks smoothly and stops on release", () => {
+  const s = C.createRound({ level: 1, seed: 3 });
+  s.crab.x = 40;
+  const deltas = [];
+  C.step(s, 1 / 60, { tap: 1, right: true });
+  for (let i = 0; i < 60; i++) { const x = s.crab.x; C.step(s, 1 / 60, { right: true }); deltas.push(s.crab.x - x); }
+  const moved = s.crab.x - 40;
+  assert.ok(moved > 100 && moved < 125, `held for a second: ${moved}`);
+  assert.ok(Math.max(...deltas) - Math.min(...deltas) < 0.01, "same speed every frame");
+  const x = s.crab.x;
+  idle(s, 30);
+  assert.equal(s.crab.x, x, "no drift back after a long hold");
+});
+
+test("a tap or click on the play area walks the crab to that spot", () => {
+  const s = C.createRound({ level: 1, seed: 3, width: 320 });
+  C.step(s, 1 / 60, { targetX: 260 });   // one frame only: the finger already lifted
+  idle(s, 90);
+  assert.ok(Math.abs(s.crab.x - 260) < 0.6, `crab at ${s.crab.x}`);
+  C.step(s, 1 / 60, { targetX: 5 });
+  idle(s, 120);
+  assert.ok(Math.abs(s.crab.x - 22) < 0.01, `a spot past the edge stops at the edge (${s.crab.x})`);
+});
+
+test("a missed shell sinks out of reach and is gone", () => {
+  const s = C.createRound({ level: 1, seed: 4, width: 320 });
+  idle(s, Math.ceil(C.COUNTDOWN * 60) + 2);
+  s.shells = []; s.warmup = 0; s.spawnTimer = 99;
+  s.crab.x = 30;
+  const sh = { id: 900, x: 250, y: C.REST_Y - 1, frac: F.parse("2/4"), sprite: "shell_clam", speedJitter: 1, sway: 0, rest: 0, done: false, stolen: false, carried: false };
+  s.shells.push(sh);
+  let land = null;
+  for (let i = 0; i < 20 && !land; i++) { C.step(s, 1 / 60, {}); land = C.drainEvents(s).find((e) => e.t === "land"); }
+  assert.ok(land && land.missed, "it counts as a miss");
+  // The crab arrives at once: still no catch.
+  s.crab.x = 250;
+  for (let i = 0; i < 10; i++) { assert.equal(C.canCatch(s, sh), false); C.step(s, 1 / 60, {}); }
+  idle(s, Math.ceil(C.SINK_SECONDS * 60) + 2);
+  assert.equal(sh.done, true, "gone after sinking");
+  assert.equal(s.good + s.wrong, 0, "never caught");
+});
+
+test("the start is lively but not harder: first shells fit the rule and arrive fast", () => {
+  for (const level of [1, 2, 3, 4]) for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const s = C.createRound({ level, seed });
+    assert.ok(C.COUNTDOWN <= 2.5, "a short level card");
+    idle(s, Math.ceil(C.COUNTDOWN * 60) + 1);
+    const first = [];
+    let reach = null;
+    for (let f = 0; f < 60 * 6; f++) {
+      C.step(s, 1 / 60, {});
+      s.shells.forEach((sh) => { if (!first.includes(sh)) first.push(sh); });
+      if (reach == null && s.shells.some((sh) => sh.y + 8 >= C.crabTop(s))) reach = f / 60;
+    }
+    const warm = level === 3 ? 1 : 3;
+    first.slice(0, warm).forEach((sh) => {
+      // Judge against the target the shell was made for (all start on the first target).
+      assert.ok(oracle(s.level.rules[0], F.TARGETS[s.level.rules[0]][0], sh.frac, null), `level ${level} seed ${seed}: warm-up shell ${F.str(sh.frac)} fits`);
+    });
+    assert.ok(reach != null && reach < 2.5, `level ${level} seed ${seed}: first shell reaches the crab after ${reach}s`);
+    // Not faster sinking: the speed is the level's normal speed.
+    assert.ok(C.sinkSpeed(s) <= s.level.sink * (1 + C.RAMP), "no extra speed");
+  }
+});

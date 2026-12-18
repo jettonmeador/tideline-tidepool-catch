@@ -111,4 +111,6 @@ The rules above are copied from `jettonmeador/tideline-brand-kit` (CLAUDE.md, `t
 - Every fraction answer goes through `isMatch()` in `js/fractions.js`. Any change to targets, rules or generators must keep `npm test` passing: the tests check every answer against an independent oracle.
 - Never use color alone in the game: feedback popups carry a check or cross glyph and words, lost lives show as empty rings, review bars have labels and hatching.
 - Under reduced motion: no screen shake, no blinking or flashing, no drifting bubbles. Nothing in any mode flashes more than 3 times a second.
+- Tags and labels go through `js/layout.js`: no tag may overlap another tag or a sign, and no label may cover a tag (`tests/layout.test.js` checks every frame of many rounds).
+- `teacher.html` is the teacher guide, linked from the game footer; keep it in step with the levels and the review screen.
 - Before calling work done: `npm test`, `npm run check` and `npm run e2e`, then look at the screenshots in `docs/screenshots/` at Chromebook, desktop and phone sizes.

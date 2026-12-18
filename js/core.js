@@ -18,8 +18,11 @@
   var REST_Y = 160;        // shell centre when resting on the sand
   var ROUND_SECONDS = 75;
   var START_LIVES = 3;
-  var COUNTDOWN = 3;
+  var COUNTDOWN = 2.2;     // the level card, then GO
+  var WARM_Y = 102;        // the first shells of a round start lower, so the first catch comes fast
+  var STEP = 16;           // one quick arrow-key tap walks this far
   var BANNER_SECONDS = 1.6;
+  var SINK_SECONDS = 0.7;  // a missed shell sinks into the sand over this time
   var RAMP = 0.5;          // shells sink 50% faster by the end of the round
 
   var LEVELS = [
@@ -47,8 +50,12 @@
       lives: START_LIVES, score: 0, combo: 0, bestCombo: 0,
       good: 0, wrong: 0, missed: 0, pairs: 0, steals: 0, bonks: 0,
       ruleIndex: 0, rule: level.rules[0], targetIndex: {}, target: null, progress: 0, basket: null,
-      shells: [], nextShellId: 1, spawnTimer: 0.6, sinceMatch: 0,
-      crab: { x: W / 2, lift: 0, vy: 0, facing: 1, moving: false, anim: 0, hurt: 0 },
+      shells: [], nextShellId: 1, spawnTimer: 0, sinceMatch: 0,
+      // A lively start: the first shells all fit the rule (easy points, a
+      // quick combo) and start closer to the crab. Level 3 gets one, since
+      // its second shell depends on the first one caught.
+      warmup: level.rules[0] === "sum" ? 1 : 3,
+      crab: { x: W / 2, lift: 0, vy: 0, facing: 1, moving: false, anim: 0, hurt: 0, joy: 0, goal: null },
       gull: null, gullTimer: 5,
       banner: null, events: [], review: [], over: false, endReason: null
     };
@@ -97,8 +104,10 @@
   function spawnShell(s) {
     var r = s.r, live = liveShells(s);
     if (live.length >= 7) return null;
-    var wantMatch;
-    if (s.rule === "sum" && s.basket) {
+    var wantMatch, warm = s.warmup > 0;
+    if (warm) {
+      wantMatch = true;
+    } else if (s.rule === "sum" && s.basket) {
       var c = F.complement(s.target, s.basket);
       var visible = live.some(function (sh) { return sh.frac.n === c.n && sh.frac.d === c.d; });
       wantMatch = !visible || r() < 0.35;
@@ -111,14 +120,17 @@
     var match = F.isMatch(s.rule, s.target, f, s.basket);
     s.sinceMatch = match ? 0 : s.sinceMatch + 1;
     // Find a lane away from shells that are still near the top.
+    var y0 = warm ? WARM_Y : SPAWN_Y;
     var x = 0, ok = false;
     for (var tries = 0; tries < 10 && !ok; tries++) {
-      x = r.int(20, s.W - 20);
-      ok = live.every(function (sh) { return sh.y > SPAWN_Y + 40 || Math.abs(sh.x - x) > 32; });
+      // Warm-up shells land within a short walk of the crab.
+      x = warm ? r.int(Math.max(24, s.crab.x - 80), Math.min(s.W - 24, s.crab.x + 80)) : r.int(20, s.W - 20);
+      ok = live.every(function (sh) { return sh.y > y0 + 40 || Math.abs(sh.x - x) > 32; });
     }
     if (!ok) return null;
+    if (warm) s.warmup--;
     var sh = {
-      id: s.nextShellId++, x: x, y: SPAWN_Y, frac: f, sprite: r.pick(SHELL_SPRITES),
+      id: s.nextShellId++, x: x, y: y0, frac: f, sprite: r.pick(SHELL_SPRITES),
       speedJitter: 0.85 + r() * 0.3, sway: r() * Math.PI * 2, rest: 0, done: false, stolen: false, carried: false
     };
     s.shells.push(sh);
@@ -155,6 +167,7 @@
         s.progress++;
       }
       ev.mult = mult;
+      s.crab.joy = 0.45;
       s.score += ev.points;
       emit(s, ev);
       if (s.combo > 0 && s.combo % 3 === 0) emit(s, { t: "combo", combo: s.combo, mult: multiplier(s.combo) });
@@ -259,15 +272,33 @@
     var crab = s.crab;
 
     // Crab movement works in the countdown too, so players can get ready.
-    var vx = 0;
-    if (input.targetX != null) {
-      var d = input.targetX - crab.x;
-      if (Math.abs(d) > 1) vx = Math.max(-170, Math.min(170, d * 12));
-    } else {
-      if (input.left) vx -= 115;
-      if (input.right) vx += 115;
+    // Three ways to move:
+    //  - targetX: a tap, click or drag on the play area. The crab walks to
+    //    that spot and keeps going after the finger lifts.
+    //  - tap: -1 or +1 on the frame an arrow key goes down. The crab takes
+    //    one clear step (STEP art pixels), however short the key press.
+    //  - left / right held: a smooth walk for as long as the key is down.
+    var minX = 22, maxX = s.W - 22;
+    if (input.targetX != null) crab.goal = input.targetX;
+    if (input.tap) {
+      var from = (crab.goal != null && (crab.goal - crab.x) * input.tap > 0) ? crab.goal : crab.x;
+      crab.goal = from + input.tap * STEP;
     }
-    crab.x = Math.max(22, Math.min(s.W - 22, crab.x + vx * dt));
+    if (crab.goal != null) crab.goal = Math.max(minX, Math.min(maxX, crab.goal));
+    var held = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    var vx = 0;
+    if (held) {
+      vx = held * 115;
+      // A held key overrides a step that is behind the crab or the other way.
+      if (crab.goal != null && (crab.goal - crab.x) * held <= 0) crab.goal = null;
+    } else if (crab.goal != null) {
+      var d = crab.goal - crab.x;
+      if (Math.abs(d) <= 0.5) { crab.x = crab.goal; crab.goal = null; }
+      else vx = Math.max(-170, Math.min(170, d * 12 + (d > 0 ? 25 : -25)));
+      if (vx && Math.abs(vx * dt) >= Math.abs(d)) { vx = d / dt; }
+    }
+    crab.x = Math.max(minX, Math.min(maxX, crab.x + vx * dt));
+    if (crab.goal != null && Math.abs(crab.goal - crab.x) <= 0.5) { crab.x = crab.goal; crab.goal = null; }
     crab.moving = Math.abs(vx) > 5;
     if (vx > 5) crab.facing = 1; else if (vx < -5) crab.facing = -1;
     if (crab.moving) crab.anim += dt;
@@ -278,10 +309,11 @@
       if (crab.lift <= 0) { crab.lift = 0; crab.vy = 0; }
     }
     if (crab.hurt > 0) crab.hurt = Math.max(0, crab.hurt - dt);
+    if (crab.joy > 0) crab.joy = Math.max(0, crab.joy - dt);
 
     if (s.phase === "countdown") {
       s.countdown -= dt;
-      if (s.countdown <= 0) { s.phase = "play"; emit(s, { t: "go" }); }
+      if (s.countdown <= 0) { s.phase = "play"; s.spawnTimer = 0; emit(s, { t: "go" }); }
       return;
     }
 
@@ -292,7 +324,7 @@
     s.spawnTimer -= dt;
     if (s.spawnTimer <= 0 && !s.banner) {
       spawnShell(s);
-      s.spawnTimer = spawnInterval(s) * (0.8 + s.r() * 0.4);
+      s.spawnTimer = s.warmup > 0 ? 0.75 : spawnInterval(s) * (0.8 + s.r() * 0.4);
     }
 
     // Shells sink, sway a little, get caught or come to rest.
@@ -302,7 +334,9 @@
       if (sh.done || sh.carried) continue;
       if (sh.rest > 0) {
         sh.rest += dt;
-        if (sh.rest > 0.9) sh.done = true;
+        // A shell that reached the sand sinks into it and is gone: it has
+        // no tag and can never be caught.
+        if (sh.rest > SINK_SECONDS) sh.done = true;
         continue;
       }
       sh.y += v * sh.speedJitter * dt;
@@ -344,7 +378,7 @@
   }
 
   var api = {
-    H: H, SURFACE_Y: SURFACE_Y, SPAWN_Y: SPAWN_Y, RAMP: RAMP, SAND_Y: SAND_Y, CRAB_H: CRAB_H, REST_Y: REST_Y, ROUND_SECONDS: ROUND_SECONDS,
+    H: H, COUNTDOWN: COUNTDOWN, WARM_Y: WARM_Y, STEP: STEP, SINK_SECONDS: SINK_SECONDS, SURFACE_Y: SURFACE_Y, SPAWN_Y: SPAWN_Y, RAMP: RAMP, SAND_Y: SAND_Y, CRAB_H: CRAB_H, REST_Y: REST_Y, ROUND_SECONDS: ROUND_SECONDS,
     START_LIVES: START_LIVES, LEVELS: LEVELS, levelById: levelById,
     createRound: createRound, step: step, drainEvents: drainEvents, summary: summary,
     crabTop: crabTop, canCatch: canCatch, multiplier: multiplier, sinkSpeed: sinkSpeed, spawnInterval: spawnInterval,

@@ -17,12 +17,15 @@ Open `index.html` in a browser (or serve the folder from any static host). No bu
 | 3 Make the target | Catch **two shells with like denominators that add up to** the target | The sign shows what is in the basket |
 | 4 Seagull boss | The rule **rotates** through all three, and a seagull steals shells | Jump into the gull to make it drop a shell |
 
-Denominators are 2, 3, 4, 5, 6, 8, 10 and 12. In levels 1 and 2, shells only pair with targets whose common denominator is 24 or less, so every explanation uses parts a learner can picture.
+Denominators are 2, 3, 4, 5, 6, 8, 10, and 12. In levels 1 and 2, shells only pair with targets whose common denominator is 24 or less, so every explanation uses parts a learner can picture.
 
 ## Play
 
-- **Keyboard:** arrow keys or A and D to move, Up, W or Space to jump, Esc or P to pause.
-- **Touch:** drag anywhere to move (in portrait, drag below the play area so your finger does not hide the shells). Tap to jump.
+- **Keyboard:** tap an arrow key (or A and D) to take one clear step, hold it to walk. Up, W, or Space jumps. Esc or P pauses.
+- **Mouse and touch:** click or tap where the crab should go and it walks there, or drag. Tap the crab to jump.
+- Every round opens with a short level card, then the first three shells fit the rule and start lower, so the first catch comes within about two seconds.
+- Fraction tags stay upright and never overlap each other or the signs; feedback labels move aside so they never cover a tag. Missed shells lose their tag and sink into the sand.
+- Arcade touches: a happy hop and sparkle on a right catch, a small shake of the crab and basket on a wrong one, a combo burst at x3 and x4, and a score count-up on the review.
 - 3 lives shown as bubbles. A wrong catch pops one. A shell that fits and sinks ends your combo but costs no bubble.
 - Combos: every 3 right catches in a row adds to the multiplier, up to x4. Shells sink 50% faster by the end of a round.
 - The game pauses on Esc, on the Pause button, and whenever the tab or window loses focus.
@@ -32,7 +35,7 @@ Denominators are 2, 3, 4, 5, 6, 8, 10 and 12. In levels 1 and 2, shells only pai
 ## Settings
 
 Sound effects (on) and Music (off) are separate switches; all audio is made in the browser with the Web Audio API.
-Reduce motion (follows the OS setting) removes screen shake, sparkle animation, drifting bubbles and wing flaps.
+Reduce motion (follows the OS setting) removes shaking, hops, sparkle animation, sinking, drifting bubbles, wing flaps, and the score count-up.
 Practice speed makes shells sink 40% slower.
 
 ## Code
@@ -42,13 +45,15 @@ Practice speed makes shells sink 40% slower.
 | `js/fractions.js` | Fraction math, **the answer key**, shell generators, review sentences |
 | `js/core.js` | The game simulation (no DOM): crab, shells, seagull, lives, combo, targets, review log |
 | `js/render.js` | Canvas drawing at whole-number pixel scales |
+| `js/layout.js` | Tag and label placement (no overlaps) and HUD geometry, shared with the tests |
 | `js/pixelfont.js` | 5x7 bitmap font for tags and signs |
 | `js/audio.js` | Browser-made sound effects and the looping tune |
 | `js/scores.js` | Local high scores and settings |
 | `js/app.js` | Screens, input, game loop, pause, review |
 | `js/sprites-data.js` | Generated sprite rectangles |
 | `css/tokens.css`, `css/components.css` | Copied from the brand kit (game tokens added at the end of tokens.css) |
-| `css/game.css` | The studio frame around the play area |
+| `css/game.css` | The studio frame around the play area, and the teacher guide |
+| `teacher.html` | Teacher guide: levels, standards, station rotation, reading the review |
 | `assets/source/` | The two original images |
 | `tools/cut_sprites.py` | Rebuilds `assets/sprites.png`, `assets/tidepool-bg.png` and `js/sprites-data.js` from the source images |
 
@@ -61,7 +66,7 @@ npm install
 ```
 
 ```bash
-npm test          # answer key, simulated rounds, high scores (node:test)
+npm test          # answer key, simulated rounds, input, tag layout, high scores (node:test)
 ```
 
 ```bash

@@ -51,7 +51,7 @@
   <section class="tp-stage" id="stage" tabindex="-1" aria-label="Tidepool Catch">
     <div class="tp-canvas-wrap" id="canvas-wrap">
       <canvas id="game" width="320" height="180" role="img" aria-label="Play area: a hermit crab on the sand of a tide pool, with shells sinking through the water."></canvas>
-      <p class="tp-touch-hint" id="touch-hint" hidden><svg aria-hidden="true"><use href="#i-hand"/></svg> Drag anywhere to move. Tap to jump.</p>
+      <p class="tp-touch-hint" id="touch-hint" hidden><svg aria-hidden="true"><use href="#i-hand"/></svg> Tap where the crab should go. Tap the crab to jump.</p>
     </div>
 
     <!-- Title -->
@@ -76,15 +76,17 @@
 
     <!-- Levels -->
     <div class="tp-screen" id="screen-levels" data-screen hidden>
-      <div class="tp-panel tp-panel--wide">
+      <div class="tp-panel tp-panel--wide tp-panel--levels">
         <p class="tl-overline">Four levels</p>
         <h2 class="tl-h2" tabindex="-1">Choose a level</h2>
         <ul class="tp-levels" id="level-list"></ul>
-        <div class="tl-check-row">
-          <label class="tl-check"><input type="checkbox" data-setting="practice"> <span>Practice speed<span class="tp-check-hint">Shells sink slower. Scores are marked as practice.</span></span></label>
-        </div>
-        <div class="tl-btn-group tp-actions">
-          <button type="button" class="tl-btn tl-btn--secondary" data-go="title"><svg aria-hidden="true"><use href="#i-back"/></svg> Back to start</button>
+        <div class="tp-levels-foot">
+          <div class="tl-check-row">
+            <label class="tl-check"><input type="checkbox" data-setting="practice"> <span>Practice speed<span class="tp-check-hint">Shells sink slower. Scores are marked as practice.</span></span></label>
+          </div>
+          <div class="tl-btn-group tp-actions">
+            <button type="button" class="tl-btn tl-btn--secondary" data-go="title"><svg aria-hidden="true"><use href="#i-back"/></svg> Back to start</button>
+          </div>
         </div>
       </div>
     </div>
@@ -97,8 +99,8 @@
         <p class="tl-body">The sign at the top shows the rule and the target fraction. Move under a shell that fits and it drops into the basket. Each round lasts 75 seconds.</p>
         <h3 class="tl-h5">Controls</h3>
         <dl class="tp-keys">
-          <dt>Move</dt><dd><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>. On a touch screen, drag anywhere.</dd>
-          <dt>Jump</dt><dd><kbd>↑</kbd>, <kbd>W</kbd> or <kbd>Space</kbd>. On a touch screen, tap. Jumping catches shells sooner.</dd>
+          <dt>Move</dt><dd>Tap <kbd>←</kbd> <kbd>→</kbd> (or <kbd>A</kbd> <kbd>D</kbd>) to take a step, or hold to walk. Or click or tap where you want the crab to go, or drag.</dd>
+          <dt>Jump</dt><dd><kbd>↑</kbd>, <kbd>W</kbd> or <kbd>Space</kbd>. On a touch screen, tap the crab. Jumping catches shells sooner.</dd>
           <dt>Pause</dt><dd><kbd>Esc</kbd> or <kbd>P</kbd>, or the Pause button. The game also pauses when you leave the tab.</dd>
         </dl>
         <h3 class="tl-h5">Scoring</h3>
@@ -127,7 +129,7 @@
         </fieldset>
         <fieldset class="tp-settings">
           <legend>Comfort</legend>
-          <label class="tl-check"><input type="checkbox" data-setting="reducedMotion"> <span>Reduce motion<span class="tp-check-hint">No screen shake, no flashing sparkles and no drifting bubbles.</span></span></label>
+          <label class="tl-check"><input type="checkbox" data-setting="reducedMotion"> <span>Reduce motion<span class="tp-check-hint">No shaking, no flashing sparkles, and no drifting bubbles.</span></span></label>
           <label class="tl-check"><input type="checkbox" data-setting="practice"> <span>Practice speed<span class="tp-check-hint">Shells sink slower. Scores are marked as practice.</span></span></label>
         </fieldset>
         <fieldset class="tp-settings">
@@ -232,6 +234,7 @@
   <div class="tp-footer__inner">
     <img src="assets/logo/tideline-mark.svg" alt="" width="24" height="24">
     <p class="tl-caption">Tideline Learning Studio · Tidepool Catch, fractions review for grades 4 and 5 · Scores stay on this device.</p>
+    <a class="tp-footer__link" href="teacher.html">Teacher guide</a>
   </div>
 </footer>
 
@@ -241,6 +244,7 @@
 <script src="js/pixelfont.js"></script>
 <script src="js/sprites-data.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/layout.js"></script>
 <script src="js/render.js"></script>
 <script src="js/app.js"></script>
 </body>

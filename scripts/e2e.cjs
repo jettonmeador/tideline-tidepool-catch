@@ -3,7 +3,13 @@
  * Tidepool Catch end-to-end checks in Chromium (Playwright).
  *   - Keyboard-only: reach a level, play, jump, pause on Escape, resume.
  *   - Pause when the window loses focus or the tab is hidden.
- *   - Touch: drag to move, tap to jump (phone size, touch enabled).
+ *   - Keys: one quick arrow tap is a clear step; holding walks smoothly.
+ *   - Mouse and touch: a click or tap walks the crab there, drag moves it,
+ *     a tap on the crab jumps (phone size, touch enabled).
+ *   - Missed shells sink out of play; tags never overlap and labels never
+ *     cover a tag; combo bursts; level card; score count-up.
+ *   - Choose a level fits the screen at Chromebook size.
+ *   - Teacher guide: linked from the footer, axe-clean, no sideways scroll.
  *   - Reduced motion (from the OS setting): no screen shake.
  *   - Practice speed: slower shells.
  *   - Sound and Music toggles: music is off by default.
@@ -124,6 +130,12 @@ async function finishRound(page) {
     check((await state(page)).screen === "levels", "Enter opens the level list");
     check((await state(page)).focus === "Choose a level", "focus moves to the level heading");
     await axe(page, "levels @1366");
+    const fit = await page.evaluate(() => {
+      const q = (sel) => document.querySelector(sel).getBoundingClientRect();
+      return { panel: q("#screen-levels .tp-panel"), practice: q('#screen-levels [data-setting="practice"]').bottom, vh: innerHeight };
+    });
+    check(fit.panel.top >= 0 && fit.panel.bottom <= fit.vh && fit.practice <= fit.vh,
+      `the whole Choose a level card fits at 1366x657 (bottom ${fit.panel.bottom.toFixed(0)} of ${fit.vh}px, Practice speed at ${fit.practice.toFixed(0)}px)`);
     await page.screenshot({ path: path.join(SHOTS, "chromebook-levels.png") });
     // Tab to "Play level 1".
     reached = false;
@@ -141,10 +153,26 @@ async function finishRound(page) {
     let s = await state(page);
     check(s.mode === "play" && s.phase === "countdown", "Enter starts the round with a countdown");
     check(s.W === 320 && s.k === 3, `whole-number pixel scale (W ${s.W}, k ${s.k})`);
-    const x0 = s.crabX;
-    await page.keyboard.down("ArrowRight"); await page.waitForTimeout(400); await page.keyboard.up("ArrowRight");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SHOTS, "chromebook-level-card.png") });
+    let x0 = s.crabX;
+    // Six quick taps, as fast as a keyboard repeat.
+    for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1000);
     s = await state(page);
-    check(s.crabX > x0 + 20, `ArrowRight moves the crab (${x0.toFixed(0)} -> ${s.crabX.toFixed(0)})`);
+    const step = await page.evaluate(() => window.TPCore.STEP);
+    check(Math.abs(s.crabX - x0 - 6 * step) < 1, `six quick ArrowRight taps take six clear steps (${x0.toFixed(0)} -> ${s.crabX.toFixed(0)}, ${6 * step} expected)`);
+    await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(300);
+    check(Math.abs((await state(page)).crabX - (s.crabX - step)) < 1, "one ArrowLeft tap takes one step back");
+    x0 = (await state(page)).crabX;
+    const held = await page.evaluate(() => new Promise((res) => {
+      const r = window.__tidepool.round, xs = [];
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+      (function t() { xs.push(r.crab.x); if (xs.length < 25) requestAnimationFrame(t); else { window.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft" })); res(xs); } })();
+    }));
+    const d = held.slice(2).map((x, i) => held[i + 1] - x);
+    check(x0 - held[held.length - 1] > 30 && d.every((v) => v > 0), `holding ArrowLeft walks smoothly (${(x0 - held[held.length - 1]).toFixed(0)} art px in 25 frames, every frame moving)`);
+    s = await state(page);
     await page.keyboard.down("a"); await page.waitForTimeout(400); await page.keyboard.up("a");
     const s2 = await state(page);
     check(s2.crabX < s.crabX - 20, "A moves the crab left");
@@ -153,7 +181,35 @@ async function finishRound(page) {
     await page.waitForTimeout(3600);
     s = await state(page);
     check(s.phase === "play", "countdown hands over to play");
+    // A single click on the play area walks the crab to that spot.
+    const gbox = await page.locator("#game").boundingBox();
+    await page.mouse.click(gbox.x + gbox.width * 0.8, gbox.y + gbox.height * 0.5);
+    await page.waitForTimeout(1200);
+    s = await state(page);
+    check(Math.abs(s.crabX - s.W * 0.8) < 3, `one click walks the crab to the spot (${s.crabX.toFixed(0)}, wanted ${(s.W * 0.8).toFixed(0)})`);
+    await page.mouse.click(gbox.x + gbox.width * 0.25, gbox.y + gbox.height * 0.3);
+    await page.waitForTimeout(1300);
+    s = await state(page);
+    check(Math.abs(s.crabX - s.W * 0.25) < 3, `a second click walks it back (${s.crabX.toFixed(0)})`);
     await page.screenshot({ path: path.join(SHOTS, "chromebook-play.png") });
+    // A missed shell sinks into the sand: no tag, never catchable, then gone.
+    const missed = await page.evaluate(() => new Promise((res) => {
+      const r = window.__tidepool.round, C = window.TPCore, R = window.__tidepool.renderer;
+      const sh = { id: 777, x: r.crab.x > r.W / 2 ? 40 : r.W - 40, y: C.REST_Y - 3, frac: window.TPFractions.parse("1/2"), sprite: "shell_conch",
+        speedJitter: 1, sway: 0, rest: 0, done: false, stolen: false, carried: false };
+      r.shells.push(sh);
+      const t0 = performance.now(); let tagGoneAtRest = null, catchable = false;
+      (function t() {
+        if (sh.rest > 0) {
+          if (tagGoneAtRest == null) tagGoneAtRest = !R.frame.tags.some((g) => g.id === 777);
+          if (C.canCatch(r, sh)) catchable = true;
+        }
+        if (sh.done || performance.now() - t0 > 3000) res({ done: sh.done, rested: sh.rest > 0 || sh.done, tagGoneAtRest, catchable, ms: performance.now() - t0 });
+        else requestAnimationFrame(t);
+      })();
+    }));
+    check(missed.rested && missed.tagGoneAtRest && !missed.catchable && missed.done && missed.ms < 1500,
+      `a missed shell loses its tag, cannot be caught and sinks away (${missed.ms.toFixed(0)} ms)`);
     const scrollY = await page.evaluate(() => window.scrollY);
     await page.keyboard.press("ArrowDown"); await page.keyboard.press("Space");
     check((await page.evaluate(() => window.scrollY)) === scrollY, "game keys do not scroll the page");
@@ -189,9 +245,45 @@ async function finishRound(page) {
     check(await page.evaluate(() => /left the window/.test(document.querySelector("#pause-status").textContent)), "pause dialog says why it paused");
     await page.evaluate(() => { delete document.hidden; document.querySelector("#btn-resume").click(); });
 
-    // Make some mistakes, then finish to see the review.
+    // Make some mistakes while watching every frame: tags never overlap and
+    // labels never cover a tag.
+    const watch = page.evaluate(() => new Promise((res) => {
+      const R = window.__tidepool.renderer, L = window.TPLayout;
+      let frames = 0, tagHits = 0, labelHits = 0, hudHits = 0, maxTags = 0, maxLabels = 0;
+      const end = performance.now() + 8500;
+      (function t() {
+        const f = R.frame;
+        maxTags = Math.max(maxTags, f.tags.length); maxLabels = Math.max(maxLabels, f.labels.length);
+        f.tags.forEach((a, i) => {
+          f.tags.slice(i + 1).forEach((b) => { if (L.overlaps(a, b, 1)) tagHits++; });
+          f.labels.forEach((l) => { if (L.overlaps(a, l, 0)) labelHits++; });
+          f.hud.forEach((h) => { if (L.overlaps(a, h, 0)) hudHits++; });
+        });
+        frames++;
+        if (performance.now() < end && window.__tidepool.mode === "play") requestAnimationFrame(t);
+        else res({ frames, tagHits, labelHits, hudHits, maxTags, maxLabels });
+      })();
+    }));
     await runMistakeBot(page, 9);
+    const w = await watch;
+    check(w.frames > 200 && w.tagHits === 0 && w.labelHits === 0 && w.hudHits === 0,
+      `over ${w.frames} frames no tag overlaps a tag, a label or a sign (up to ${w.maxTags} tags and ${w.maxLabels} labels at once)`);
+    // Combo burst at x3: five right catches in a row, then one more.
+    const burst = await page.evaluate(() => new Promise((res) => {
+      const r = window.__tidepool.round, C = window.TPCore, Fr = window.TPFractions;
+      r.combo = 5; r.lives = 3;
+      const f = r.rule === "equivalent" ? Fr.frac(r.target.n * 2, r.target.d * 2) : Fr.frac(r.target.d - 1 > r.target.n ? r.target.n + 1 : r.target.n, r.target.d);
+      r.shells.push({ id: 778, x: r.crab.x, y: C.crabTop(r) - 4, frac: f, sprite: "shell_star", speedJitter: 1, sway: 0, rest: 0, done: false, stolen: false, carried: false });
+      setTimeout(() => res({ bursts: window.__tidepool.renderer.bursts, joy: r.crab.joy > 0 || r.combo >= 6 }), 120);
+    }));
+    check(burst.bursts.some((b) => b === "COMBO x3"), `a combo burst shows at x3 (${burst.bursts.join(", ") || "none"})`);
+    await page.screenshot({ path: path.join(SHOTS, "chromebook-combo.png") });
+    await runMistakeBot(page, 1);
     await finishRound(page);
+    const cu = await page.evaluate(() => { const el = document.querySelector(".tp-countup"); return el ? { start: +el.textContent, to: +el.getAttribute("data-to"), sr: el.nextElementSibling.textContent } : null; });
+    await page.waitForTimeout(1700);
+    const cuEnd = await page.evaluate(() => { const el = document.querySelector(".tp-countup"); return el ? +el.textContent : null; });
+    check(cu && cu.start < cu.to && cuEnd === cu.to && +cu.sr === cu.to, `the score counts up to ${cu && cu.to}, and screen readers get the final number at once`);
     s = await state(page);
     check(s.screen === "review" && s.focus === "review-title", "the review opens and its heading has focus");
     const review = await page.evaluate(() => {
@@ -310,10 +402,17 @@ async function finishRound(page) {
     await touch("touchEnd", 0, 0);
     check(dragged.crabX > s.W * 0.75, `dragging moves the crab across (x ${dragged.crabX.toFixed(0)} of ${s.W})`);
     await page.waitForTimeout(100);
-    await touch("touchStart", box.x + box.width / 2, box.y + 60);
+    // A quick tap on the play area walks the crab there.
+    await touch("touchStart", box.x + box.width * 0.3, box.y + box.height * 0.45);
+    await touch("touchEnd", 0, 0);
+    await page.waitForTimeout(1300);
+    s = await state(page);
+    check(Math.abs(s.crabX - s.W * 0.3) < 3 && s.lift === 0, `a tap walks the crab to that spot (${s.crabX.toFixed(0)}, wanted ${(s.W * 0.3).toFixed(0)})`);
+    // A tap on the crab jumps.
+    await touch("touchStart", box.x + s.crabX / s.W * box.width, box.y + 150 / 180 * box.height);
     await touch("touchEnd", 0, 0);
     await page.waitForTimeout(100);
-    check((await state(page)).lift > 3, "a tap makes the crab jump");
+    check((await state(page)).lift > 3, "a tap on the crab makes it jump");
     await page.waitForTimeout(6000);
     await page.screenshot({ path: path.join(SHOTS, "phone-play-level4.png") });
     await page.tap("#btn-pause");
@@ -370,9 +469,11 @@ async function finishRound(page) {
       (function t() { max = Math.max(max, window.__tidepool.renderer.shake); if (++n < 30) requestAnimationFrame(t); else res(max); })();
     }));
     const wrong = await page.evaluate(() => window.__tidepool.round.wrong);
-    check(wrong > 0 && shake === 0, `no screen shake on a wrong catch (${wrong} wrong catches)`);
-    await page.keyboard.press("Escape");
-    await page.evaluate(() => document.querySelector("#btn-quit").click());
+    check(wrong > 0 && shake === 0, `no shake on a wrong catch (${wrong} wrong catches)`);
+    await page.evaluate(() => { const r = window.__tidepool.round; r.duration = r.time + 0.2; });
+    await page.waitForFunction(() => window.__tidepool.mode === "over");
+    check(await page.evaluate(() => !document.querySelector(".tp-countup")), "under reduced motion the score shows at once, with no count-up");
+    await page.evaluate(() => document.querySelector('#screen-review [data-go="levels"]').click());
     await page.check('#screen-levels [data-setting="practice"]');
     const speeds = await page.evaluate(() => {
       const C = window.TPCore;
@@ -384,7 +485,23 @@ async function finishRound(page) {
     await ctx.close();
   }
 
-  /* ---------- 5. Frame rate with a slowed CPU ----------------------------- */
+  /* ---------- 5. Teacher guide ------------------------------------------- */
+  console.log("\nTeacher guide");
+  for (const size of ["chromebook", "phone", "narrow"]) {
+    const { ctx, page } = await open(browser, size);
+    const href = await page.evaluate(() => { const a = document.querySelector("#site-footer a[href='teacher.html']"); return a && a.textContent.trim(); });
+    if (size === "chromebook") check(href === "Teacher guide", "the footer links to the teacher guide");
+    await page.goto(URL.replace("index.html", "teacher.html"));
+    await page.evaluate(() => document.fonts.ready);
+    const heads = await page.evaluate(() => [...document.querySelectorAll("main h2")].map((h) => h.textContent.trim()));
+    if (size === "chromebook") check(heads.length >= 5 && /level/i.test(heads[1] || heads[0]), `the guide has its sections (${heads.slice(1).join("; ")})`);
+    await axe(page, `teacher guide @${size}`);
+    await noHScroll(page, `teacher guide @${size}`);
+    await page.screenshot({ path: path.join(SHOTS, `${size}-teacher.png`), fullPage: size !== "chromebook" ? false : true });
+    await ctx.close();
+  }
+
+  /* ---------- 6. Frame rate with a slowed CPU ----------------------------- */
   console.log("\nFrame rate (CPU slowed 4x, Chromebook size)");
   {
     const { ctx, page } = await open(browser, "chromebook");

@@ -105,6 +105,22 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }
 .tp-levels .tl-card { height: 100%; padding: var(--space-5) var(--space-6) var(--space-6); }
 .tp-levels .tl-card__body { flex: 1; }
 .tp-levels .tl-overline { margin-bottom: var(--space-1); }
+/* Choose a level fits one screen: four cards in a row on wide screens, the
+   practice switch and the back button share a row under them. */
+.tp-levels-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); }
+.tp-levels-foot .tp-actions { margin-top: 0; }
+.tp-levels-foot .tl-check-row { margin: 0; }
+@media (min-width: 900px) {
+  .tp-panel--levels { max-width: 76rem; }
+  .tp-levels { grid-template-columns: repeat(4, 1fr); gap: var(--space-3); margin-bottom: var(--space-5); }
+  .tp-levels .tl-card { padding: var(--space-4) var(--space-4) var(--space-5); }
+  .tp-levels .tl-card__title { margin-bottom: var(--space-2); }
+}
+@media (min-width: 640px) and (max-height: 820px) {
+  .tp-screen { padding-block: var(--space-4); }
+  .tp-panel { padding: var(--space-6) var(--space-8); }
+  .tp-panel .tl-h2 { margin-bottom: var(--space-4); }
+}
 .tp-best { font-size: var(--text-sm); color: var(--color-text-muted); margin: 0; }
 .tp-best strong { color: var(--color-text); font-weight: var(--weight-semibold); }
 
@@ -185,4 +201,41 @@ kbd { font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); padding: var
 .tp-footer__inner { max-width: var(--container-wide); margin: 0 auto; padding: var(--space-3) var(--space-8); display: flex; align-items: center; gap: var(--space-3); }
 .tp-footer img { flex: none; }
 .tp-footer p { margin: 0; }
+.tp-footer__link { margin-left: auto; flex: none; display: inline-flex; align-items: center; min-height: var(--tap-target); padding-inline: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 @media (max-width: 760px) { .tp-footer__inner { padding: var(--space-2) var(--space-4); } }
+
+/* ---------- Teacher guide (teacher.html) --------------------------------- */
+@media (max-width: 520px) { .tp-hide-narrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+.tp-doc { width: 100%; max-width: var(--container); margin: 0 auto; padding: var(--space-10) var(--space-8) var(--space-16); flex: 1; }
+.tp-doc > .tl-lede { max-width: var(--container-narrow); }
+.tp-doc section { margin-top: var(--space-12); padding-top: var(--space-8); border-top: var(--border-hairline); }
+.tp-doc .tl-body, .tp-doc-list, .tp-doc-steps, .tp-doc-defs { max-width: var(--container-narrow); }
+.tp-doc .tl-h4 { margin-top: var(--space-8); }
+.tp-doc .tl-callout { margin-top: var(--space-6); max-width: var(--container-narrow); }
+.tp-doc__toc { margin-top: var(--space-6); padding: var(--space-4) var(--space-6); border: var(--border-hairline); border-left: var(--border-accent); max-width: var(--container-narrow); }
+.tp-doc__toc ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+.tp-doc__toc li { padding-block: var(--space-1); }
+.tp-doc-list li, .tp-doc-steps li { margin-bottom: var(--space-3); }
+.tp-doc-defs { display: grid; grid-template-columns: 9rem 1fr; gap: var(--space-2) var(--space-4); margin: var(--space-4) 0; }
+.tp-doc-defs dt { font-weight: var(--weight-semibold); }
+.tp-doc-defs dd { margin: 0; }
+.tp-table-wrap { overflow-x: auto; margin-top: var(--space-4); }
+.tp-doc-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.tp-doc-table th, .tp-doc-table td { text-align: left; vertical-align: top; padding: var(--space-3); border-bottom: var(--border-hairline); }
+.tp-doc-table thead th { border-bottom: var(--border-control); font-weight: var(--weight-semibold); }
+.tp-doc-table tbody th { font-weight: var(--weight-semibold); white-space: nowrap; }
+.tp-doc-example { margin: var(--space-4) 0; padding: var(--space-5); border: var(--border-hairline); max-width: var(--container-narrow); }
+.tp-doc-example figcaption { margin-top: var(--space-3); }
+.tp-doc-cta { margin-top: var(--space-8); }
+@media (max-width: 760px) {
+  .tp-doc { padding: var(--space-6) var(--space-4) var(--space-12); }
+  .tp-doc-defs { grid-template-columns: 1fr; gap: 0; }
+  .tp-doc-defs dd { margin-bottom: var(--space-3); }
+  /* The levels table becomes stacked cards on phones: no sideways scrolling. */
+  .tp-doc-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tp-doc-table, .tp-doc-table tbody, .tp-doc-table tr, .tp-doc-table th, .tp-doc-table td { display: block; width: 100%; }
+  .tp-doc-table tr { border: var(--border-hairline); margin-bottom: var(--space-3); }
+  .tp-doc-table tbody th { white-space: normal; background: var(--color-bg); }
+  .tp-doc-table td { border-bottom: 0; padding-top: 0; }
+  .tp-doc-table td::before { content: attr(data-label); display: block; font-weight: var(--weight-semibold); color: var(--color-text-muted); font-size: var(--text-xs); }
+}

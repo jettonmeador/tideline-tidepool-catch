@@ -92,7 +92,7 @@
     1: "The target is 1/2. A shell with 2/4 fits, because 2/4 is the same amount as 1/2. A shell with 2/3 does not.",
     2: "The target is 1/2. A shell with 5/8 fits, because 5/8 is more than 4/8. A shell with 2/4 does not: it is equal, not greater.",
     3: "The target is 4/5. Catch 1/5 first, then 3/5, because 1/5 + 3/5 = 4/5. The sign shows what is in your basket.",
-    4: "Watch the sign: the rule switches between equal to, greater than and add up to. Jump into the seagull to make it drop a shell."
+    4: "Watch the sign: the rule switches between equal to, greater than, and add up to. Jump into the seagull to make it drop a shell."
   };
   function openIntro(levelId) {
     app.level = levelId;
@@ -102,8 +102,8 @@
     $("#intro-blurb").textContent = lvl.blurb;
     $("#intro-example").textContent = EXAMPLES[lvl.id];
     $("#intro-controls").textContent = isTouch()
-      ? "Drag anywhere to move the crab and tap to jump. You can also use the arrow keys. Press Pause to stop."
-      : "Move with the arrow keys or A and D. Jump with Up, W or Space. Press Esc to pause.";
+      ? "Tap where you want the crab to go, or drag. Tap the crab to jump. Press Pause to stop."
+      : "Tap an arrow key to take a step, or hold it to walk. You can also click where you want the crab to go. Jump with Up, W or Space. Press Esc to pause.";
     showScreen("intro");
   }
   $("#btn-start").addEventListener("click", function () { A.unlock(); startRound(); });
@@ -151,7 +151,7 @@
     var W = app.renderer ? app.renderer.W : 320;
     var r = F.rng(7);
     var shells = [F.parse("1/2"), F.parse("3/4"), F.parse("2/3")].map(function (f, i) {
-      return { x: 60 + i * 100, y: 90 + i * 14, frac: f, sprite: ["shell_scallop", "shell_conch", "shell_spiral"][i], sway: i, rest: 0, done: false };
+      return { id: i + 1, x: 60 + i * 100, y: 90 + i * 14, frac: f, sprite: ["shell_scallop", "shell_conch", "shell_spiral"][i], sway: i, rest: 0, done: false };
     });
     return { W: W, shells: shells, crab: { x: W / 2, lift: 0, facing: 1, moving: false, anim: 0, hurt: 0 }, gull: null, t: 0, r: r, dir: 1 };
   }
@@ -178,13 +178,14 @@
     stage.classList.add("is-playing");
     btnPause.hidden = false;
     footer.hidden = false;
-    input.left = input.right = false; input.targetX = null; input.jump = false;
+    input.left = input.right = false; input.targetX = null; input.tapX = null; input.tap = 0; input.jump = false;
     layout();
     stage.focus({ preventScroll: true });
     root.scrollTo(0, 0);
     var lvl = app.round.level;
     say("Level " + lvl.id + ", " + lvl.name + ". " + F.RULES[app.round.rule].verb + " " + F.str(app.round.target) + ". Get ready.");
     A.resume();
+    A.play("count");
     app.lastTime = 0;
     loop();
   }
@@ -220,7 +221,7 @@
     if (app.mode !== "paused") return;
     if (pauseDialog.open) pauseDialog.close();
     app.mode = "play";
-    input.left = input.right = false; input.targetX = null;
+    input.left = input.right = false; input.targetX = null; input.tapX = null; input.tap = 0;
     A.resume();
     stage.focus({ preventScroll: true });
     app.lastTime = 0;
@@ -244,7 +245,10 @@
   root.addEventListener("pagehide", function () { pause("hidden"); });
 
   /* ---------- Input -------------------------------------------------------- */
-  var input = { left: false, right: false, targetX: null, jump: false };
+  /* left / right: arrow keys held. tap: -1 or +1 when an arrow key goes down,
+     so even the quickest tap takes one clear step. tapX: a click or tap on the
+     play area (the crab walks there). targetX: a drag in progress. */
+  var input = { left: false, right: false, targetX: null, tapX: null, tap: 0, jump: false };
   var KEYS = { ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right", ArrowUp: "jump", w: "jump", W: "jump", " ": "jump", Spacebar: "jump" };
   root.addEventListener("keydown", function (e) {
     if (app.mode === "play") {
@@ -254,7 +258,10 @@
         e.preventDefault();
         input.targetX = null;
         if (k === "jump") { if (!e.repeat) input.jump = true; }
-        else input[k] = true;
+        else {
+          if (!e.repeat) input.tap += k === "left" ? -1 : 1; // taps inside one frame add up
+          input[k] = true;
+        }
       } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") e.preventDefault();
     }
   });
@@ -268,10 +275,23 @@
     var rect = canvas.getBoundingClientRect();
     return Math.max(0, Math.min(app.renderer.W, (clientX - rect.left) / rect.width * app.renderer.W));
   }
+  function worldY(clientY) {
+    var rect = canvas.getBoundingClientRect();
+    return (clientY - rect.top) / rect.height * C.H;
+  }
+  /* Is this point on the crab (with a little room for a finger)? */
+  function onCrab(wx, wy) {
+    var r = app.round, top = C.crabTop(r);
+    return Math.abs(wx - r.crab.x) <= 24 && wy >= top - 10 && wy <= C.SAND_Y - r.crab.lift + 6;
+  }
   stage.addEventListener("pointerdown", function (e) {
     if (app.mode !== "play" || e.button > 0) return;
     if (e.target.closest("button, a, input, dialog")) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+    var wx = worldX(e.clientX), wy = worldY(e.clientY);
+    // A tap on the crab jumps; a tap anywhere else walks the crab there.
+    var jump = onCrab(wx, wy);
+    if (jump) input.jump = true; else input.tapX = wx;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, jump: jump };
     try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     e.preventDefault();
   });
@@ -282,8 +302,8 @@
   });
   function endDrag(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.moved && performance.now() - drag.t < 350 && app.mode === "play") input.jump = true;
     drag = null;
+    // The crab keeps walking to the last spot after the finger lifts.
     input.targetX = null;
   }
   stage.addEventListener("pointerup", endDrag);
@@ -337,13 +357,9 @@
     app.lastTime = now;
     if (app.mode === "play") {
       var r = app.round;
-      var stepInput = { left: input.left, right: input.right, targetX: input.targetX, jump: input.jump };
-      input.jump = false;
+      var stepInput = { left: input.left, right: input.right, targetX: input.targetX != null ? input.targetX : input.tapX, tap: input.tap, jump: input.jump };
+      input.jump = false; input.tap = 0; input.tapX = null;
       C.step(r, dt, stepInput);
-      if (r.phase === "countdown") {
-        var n = Math.ceil(r.countdown);
-        if (n !== app.lastCount && n > 0) { app.lastCount = n; A.play("count"); }
-      }
       C.drainEvents(r).forEach(handleEvent);
       app.renderer.draw(r, dt);
       if (r.over) { endRound(); return; }
@@ -406,7 +422,15 @@
     ];
     if (lvl.id === 3 || lvl.id === 4) stats.splice(2, 0, ["Pairs made", sum.pairs]);
     if (lvl.gull) stats.push(["Seagull bonks", sum.bonks]);
-    $("#review-stats").innerHTML = stats.map(function (s) { return "<div><dt>" + s[0] + "</dt><dd>" + s[1] + "</dd></div>"; }).join("");
+    $("#review-stats").innerHTML = stats.map(function (s, i) {
+      // The score counts up like an arcade cabinet. Screen readers get the
+      // final number straight away; under reduced motion it is shown at once.
+      var dd = i === 0 && typeof s[1] === "number" && s[1] > 0 && !settings.reducedMotion
+        ? '<span class="tp-countup" aria-hidden="true" data-to="' + s[1] + '">0</span><span class="tl-visually-hidden">' + s[1] + '</span>'
+        : s[1];
+      return "<div><dt>" + s[0] + "</dt><dd>" + dd + "</dd></div>";
+    }).join("");
+    countUp($(".tp-countup"));
 
     var list = sum.review, box = $("#review-misses");
     if (!list.length) {
@@ -440,6 +464,21 @@
       $("#entry-name").value = "";
       hideEntryError();
     } else form.hidden = true;
+  }
+
+  function countUp(el) {
+    if (!el) return;
+    var to = +el.getAttribute("data-to"), start = 0, dur = Math.min(1400, 500 + to * 0.6);
+    function tick(now) {
+      if (!el.isConnected) return;
+      if (!start) start = now;
+      var p = Math.min(1, (now - start) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(to * eased));
+      if (p < 1) requestAnimationFrame(tick);
+      else { el.classList.add("is-done"); A.play("piece"); }
+    }
+    requestAnimationFrame(tick);
   }
 
   function hideEntryError() { $("#entry-error").hidden = true; var i = $("#entry-name"); i.removeAttribute("aria-invalid"); i.setAttribute("aria-describedby", "entry-hint"); }
