@@ -170,7 +170,9 @@
         if (!basket) {
           sentence = shell.d !== target.d
             ? S + " is in " + PART_PLURAL[shell.d] + ", but you need " + PART_PLURAL[target.d] + " to make " + T + "."
-            : S + " is already " + (shell.n === target.n ? "all of " : "more than ") + T + ", so there is no room for a second shell.";
+            : shell.n === target.n
+              ? S + " is the whole target by itself, but this rule needs two shells that add up to " + T + ", like " + str(frac(1, target.d)) + " + " + str(frac(target.n - 1, target.d)) + "."
+              : S + " is already more than " + T + ", so there is no room for a second shell.";
           bars = [{ label: "Target " + T, n: target.n, d: target.d, role: "target" }, { label: "Shell " + S, n: shell.n, d: shell.d, role: "shell" }];
         } else {
           var total = addLike(basket, shell);
@@ -246,6 +248,11 @@
       // itself now and then so the rule stays clear.
       var nonTrivial = matches.filter(function (f) { return f.d !== target.d; });
       if (nonTrivial.length && r() < 0.8) matches = nonTrivial;
+    }
+    if (rule === "sum") {
+      // A shell equal to the whole target looks like the right answer to a
+      // new player, but this rule needs two shells. It never sinks.
+      others = others.filter(function (f) { return !(f.d === target.d && f.n === target.n); });
     }
     if (!wantMatch) {
       var near = nearMisses(rule, target).filter(function (f) { return !isMatch(rule, target, f, basket); });

@@ -244,3 +244,36 @@ test("the start is lively but not harder: first shells fit the rule and arrive f
     assert.ok(C.sinkSpeed(s) <= s.level.sink * (1 + C.RAMP), "no extra speed");
   }
 });
+
+/* ---------- Milestone 3 ---------------------------------------------------- */
+test("level 1 on a phone held upright never has more than 4 shells on screen", () => {
+  assert.equal(C.maxShellsFor(1, true), 4);
+  assert.equal(C.maxShellsFor(1, false), 7);
+  for (const lvl of [2, 3, 4]) assert.equal(C.maxShellsFor(lvl, true), 7, "other levels are unchanged");
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    for (const practice of [false, true]) {
+      const s = C.createRound({ level: 1, seed, width: 192, practice, maxShells: C.maxShellsFor(1, true) });
+      let most = 0;
+      const r = F.rng(seed);
+      // Stand still at the edge so shells pile up: the worst case.
+      for (let f = 0; f < 60 * 75 && !s.over; f++) {
+        C.step(s, 1 / 60, { targetX: r() < 0.5 ? 22 : 170 });
+        C.drainEvents(s);
+        most = Math.max(most, s.shells.filter((sh) => !sh.done).length);
+      }
+      assert.ok(most <= 4, `seed ${seed}${practice ? " practice" : ""}: ${most} shells at once`);
+      assert.ok(most >= 3, "still a lively round");
+    }
+  }
+});
+
+test("level 3 never drops a shell equal to the whole target", () => {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    const s = C.createRound({ level: 3, seed });
+    for (let f = 0; f < 60 * 75 && !s.over; f++) {
+      C.step(s, 1 / 60, {});
+      for (const sh of s.shells) assert.ok(!(sh.frac.n === s.target.n && sh.frac.d === s.target.d) || sh.done, `seed ${seed}: ${F.str(sh.frac)} for target ${F.str(s.target)}`);
+      C.drainEvents(s);
+    }
+  }
+});

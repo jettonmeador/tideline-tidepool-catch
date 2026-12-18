@@ -92,7 +92,7 @@
     1: "The target is 1/2. A shell with 2/4 fits, because 2/4 is the same amount as 1/2. A shell with 2/3 does not.",
     2: "The target is 1/2. A shell with 5/8 fits, because 5/8 is more than 4/8. A shell with 2/4 does not: it is equal, not greater.",
     3: "The target is 4/5. Catch 1/5 first, then 3/5, because 1/5 + 3/5 = 4/5. The sign shows what is in your basket.",
-    4: "Watch the sign: the rule switches between equal to, greater than, and add up to. Jump into the seagull to make it drop a shell."
+    4: "If the sign says GREATER THAN 1/2, catch 3/4 and let 2/4 sink. If the seagull grabs a shell, jump into the seagull to get it back."
   };
   function openIntro(levelId) {
     app.level = levelId;
@@ -101,16 +101,23 @@
     $("#intro-title").textContent = lvl.name;
     $("#intro-blurb").textContent = lvl.blurb;
     $("#intro-example").textContent = EXAMPLES[lvl.id];
-    $("#intro-controls").textContent = isTouch()
-      ? "Tap where you want the crab to go, or drag. Tap the crab to jump. Press Pause to stop."
-      : "Tap an arrow key to take a step, or hold it to walk. You can also click where you want the crab to go. Jump with Up, W or Space. Press Esc to pause.";
+    var touchText = "Tap where you want the crab to go, or drag. Tap Jump or the crab to jump. Press Pause to stop.";
+    var keyText = "Tap an arrow key to take a step, or hold it to walk. You can also click where you want the crab to go. Jump with Up, W, or Space. Press Esc to pause.";
+    // Touch-only devices get the touch line; devices with a keyboard or mouse
+    // get the key line, and touch laptops get both.
+    $("#intro-controls").textContent = isTouch() ? (hasFinePointer() ? keyText + " On the touch screen: " + touchText.charAt(0).toLowerCase() + touchText.slice(1) : touchText) : keyText;
     showScreen("intro");
   }
   $("#btn-start").addEventListener("click", function () { A.unlock(); startRound(); });
 
   /* ---------- Layout: fit a whole-number pixel scale into the stage -------- */
   var MIN_W = 184; // narrowest play area in art pixels (phones held upright)
-  function isTouch() { return root.matchMedia && root.matchMedia("(pointer: coarse)").matches; }
+  function isTouch() {
+    return !!((root.matchMedia && root.matchMedia("(any-pointer: coarse)").matches) || (root.navigator && root.navigator.maxTouchPoints > 0));
+  }
+  function hasFinePointer() { return !!(root.matchMedia && root.matchMedia("(any-pointer: fine)").matches); }
+  /* A phone held upright: the play area is narrow. */
+  function phonePortrait() { return app.portrait && root.innerWidth <= 600; }
 
   function layout() {
     var vh = root.innerHeight;
@@ -118,6 +125,7 @@
     stage.style.setProperty("--tp-stage-h", avail + "px");
     var aw = stage.clientWidth, ah = avail - 16;
     var portrait = aw < ah * 0.95;
+    app.portrait = portrait;
     var hint = $("#touch-hint");
     var canvasH = portrait ? ah * 0.66 : ah;
     var dpr = root.devicePixelRatio || 1;
@@ -143,6 +151,7 @@
     canvas.style.height = (180 * k / dpr) + "px";
     wrap.classList.toggle("is-portrait", portrait);
     hint.hidden = !(portrait && isTouch() && (app.mode === "play" || app.mode === "paused"));
+    if (app.round) app.round.maxShells = C.maxShellsFor(app.round.level.id, phonePortrait());
     if (app.mode !== "play") drawOnce();
   }
 
@@ -170,7 +179,7 @@
   /* ---------- Rounds ------------------------------------------------------- */
   function startRound() {
     var W = app.renderer.W;
-    app.round = C.createRound({ level: app.level, width: W, practice: settings.practice });
+    app.round = C.createRound({ level: app.level, width: W, practice: settings.practice, maxShells: C.maxShellsFor(app.level, phonePortrait()) });
     app.renderer.clearFx();
     app.lastCount = 4;
     app.mode = "play";
@@ -308,6 +317,9 @@
   }
   stage.addEventListener("pointerup", endDrag);
   stage.addEventListener("pointercancel", endDrag);
+  var btnJump = $("#btn-jump");
+  btnJump.addEventListener("pointerdown", function (e) { if (app.mode === "play") { input.jump = true; e.preventDefault(); } });
+  btnJump.addEventListener("click", function (e) { if (e.detail === 0 && app.mode === "play") input.jump = true; });
   stage.addEventListener("contextmenu", function (e) { if (app.mode === "play") e.preventDefault(); });
 
   /* ---------- Events: sound, effects and screen reader updates ------------ */
@@ -320,10 +332,10 @@
     switch (e.t) {
       case "catch":
         if (e.good) A.play(e.pair ? "pair" : e.piece ? "piece" : "catch", { mult: e.mult });
-        else A.play("wrong");
+        else { A.play("wrong"); app.lastWhy = whyWords(e); }
         break;
       case "lifeLost":
-        say("Not quite. " + (e.lives > 0 ? e.lives + (e.lives === 1 ? " bubble" : " bubbles") + " left." : "No bubbles left."));
+        say("Not quite. " + (app.lastWhy || "") + " " + (e.lives > 0 ? e.lives + (e.lives === 1 ? " bubble" : " bubbles") + " left." : "No bubbles left."));
         break;
       case "combo": A.play("combo"); break;
       case "land": if (e.missed) A.play("land"); break;
@@ -339,6 +351,16 @@
         }
         break;
     }
+  }
+
+  /* The short reason a wrong catch shows on screen, in words. */
+  function whyWords(e) {
+    if (e.rule === "sum" && e.basket) {
+      var t = F.addLike(e.basket, e.frac);
+      return F.str(e.basket) + " plus " + F.str(e.frac) + " is " + F.str(t) + ", not " + F.str(e.target) + ".";
+    }
+    var c = F.compare(e.frac, e.target);
+    return F.str(e.frac) + (c > 0 ? " is more than " : c < 0 ? " is less than " : " is equal to ") + F.str(e.target) + ".";
   }
 
   /* ---------- Loop --------------------------------------------------------- */
@@ -422,6 +444,8 @@
     ];
     if (lvl.id === 3 || lvl.id === 4) stats.splice(2, 0, ["Pairs made", sum.pairs]);
     if (lvl.gull) stats.push(["Seagull bonks", sum.bonks]);
+    $("#review-stats").classList.toggle("tp-stats--many", stats.length > 6);
+    $("#review-next-body").textContent = nextStep(sum);
     $("#review-stats").innerHTML = stats.map(function (s, i) {
       // The score counts up like an arcade cabinet. Screen readers get the
       // final number straight away; under reduced motion it is shown at once.
@@ -464,6 +488,30 @@
       $("#entry-name").value = "";
       hideEntryError();
     } else form.hidden = true;
+  }
+
+  /* One plain next step, from the kind of miss that happened most. */
+  function nextStep(sum) {
+    var wrong = sum.review.filter(function (e) { return e.kind === "wrong"; });
+    var missed = sum.review.filter(function (e) { return e.kind === "missed"; });
+    if (!sum.review.length) {
+      if (!sum.good) return "Walk under a shell that fits the rule on the sign. It drops into the basket.";
+      return sum.level < 4 ? "Every catch fit the rule. Try level " + (sum.level + 1) + " next, or play again to build a longer combo."
+        : "Every catch fit the rule. Play again and try to bonk the seagull for bonus points.";
+    }
+    if (missed.length > wrong.length) {
+      return "Shells that fit sank past you. Walk under them sooner" + (sum.practice ? "." : ", or turn on Practice speed so they sink slower.");
+    }
+    var counts = {};
+    wrong.forEach(function (e) { counts[e.rule] = (counts[e.rule] || 0) + 1; });
+    var rule = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
+    if (rule === "equivalent") return "Before you catch, ask: is this shell the same amount as the target? Compare the bars below, part by part.";
+    if (rule === "greater") {
+      var equalOnes = wrong.filter(function (e) { return e.rule === "greater" && F.equal(e.shell, e.target); }).length;
+      if (equalOnes) return "Equal is not greater. Let shells that are the same amount as the target sink, and catch only bigger ones.";
+      return "Compare each shell to 1/2 first, then to the target. More parts in the whole means smaller parts.";
+    }
+    return "Read the basket sign first. Then catch the shell that makes the rest of the target, like 1/5 + 3/5 = 4/5.";
   }
 
   function countUp(el) {
@@ -557,6 +605,6 @@
   root.__tidepool = {
     get mode() { return app.mode; }, get round() { return app.round; }, get screen() { return app.screen; },
     get renderer() { return app.renderer; }, settings: settings, scores: scores, audio: A,
-    start: function (level, seed) { app.level = level; startRound(); if (seed != null) { app.round = C.createRound({ level: level, width: app.renderer.W, practice: settings.practice, seed: seed }); } }
+    start: function (level, seed) { app.level = level; startRound(); if (seed != null) { app.round = C.createRound({ level: level, width: app.renderer.W, practice: settings.practice, seed: seed, maxShells: C.maxShellsFor(level, phonePortrait()) }); } }
   };
 })(this);

@@ -96,7 +96,13 @@ test("generated shells are right when asked for right and wrong when asked for w
         for (let i = 0; i < 200; i++) {
           const want = i % 2 === 0;
           const s = F.makeShellFraction(rule, t, b, want, r);
-          assert.equal(oracle[rule](t, s, b), want, `${rule} ${key(t)} basket ${b && key(b)} want ${want} got ${key(s)}`);
+          // Level 3 never drops a shell equal to the whole target. When that
+          // was the only wrong shell (3/4 with an empty basket), a right one
+          // comes instead: easier, never a trap.
+          const wrongs = F.properFractions([t.d]).filter((f) => !oracle[rule](t, f, b) && !(f.n === t.n));
+          const expect = rule === "sum" && !want && !wrongs.length ? true : want;
+          assert.equal(oracle[rule](t, s, b), expect, `${rule} ${key(t)} basket ${b && key(b)} want ${want} got ${key(s)}`);
+          if (rule === "sum") assert.ok(!(s.n === t.n && s.d === t.d), "never the whole target in level 3");
           assert.ok(s.n >= 1 && s.n < s.d);
           if (rule === "sum") assert.equal(s.d, t.d, `level 3 shell ${key(s)} shares the denominator of ${key(t)}`);
           else assert.ok(F.lcm(s.d, t.d) <= F.MAX_COMMON_DENOM, "explainable common denominator");
@@ -192,7 +198,7 @@ test("every review reason states true facts and the right relation", () => {
             assert.ok(e.sentence.includes(`${key(b)} + ${key(s)} = ${total}/${t.d}`), e.sentence);
             if (!right) assert.ok(e.sentence.includes(`you needed ${t.n - b.n}/${t.d}`), e.sentence);
           } else {
-            assert.ok(e.sentence.includes(units(s) === units(t) ? "all of" : "more than"), e.sentence);
+            assert.ok(e.sentence.includes(units(s) === units(t) ? `two shells that add up to ${key(t)}, like 1/${t.d} + ${t.n - 1}/${t.d}` : "more than"), e.sentence);
           }
           // Fraction bars show the same values as the sentence.
           assert.equal(e.bars[0].n, t.n); assert.equal(e.bars[0].d, t.d);
@@ -227,5 +233,5 @@ test("sample reasons read well", () => {
   assert.equal(F.reviewEntry("missed", "sum", f("4/5"), f("3/5"), f("1/5")).sentence,
     "1/5 + 3/5 = 4/5, so 3/5 would have finished the pair.");
   assert.equal(F.reviewEntry("wrong", "sum", f("3/4"), f("3/4")).sentence,
-    "3/4 is already all of 3/4, so there is no room for a second shell.");
+    "3/4 is the whole target by itself, but this rule needs two shells that add up to 3/4, like 1/4 + 2/4.");
 });

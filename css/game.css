@@ -61,6 +61,8 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3);
 }
 .tp-canvas-wrap.is-portrait { justify-content: flex-start; padding-top: var(--space-2); }
+/* Behind the menus the scene is dimmed, so it reads as a backdrop. */
+.tp-stage:not(.is-playing) #game { opacity: 0.45; }
 #game { display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: var(--game-stage-bg); }
 
 .tp-touch-hint {
@@ -68,6 +70,9 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }
   font-size: var(--text-sm); color: var(--color-text-inverse);
   border: 1px dashed var(--tl-rule); border-radius: var(--radius-md); max-width: 20rem;
 }
+.tp-touchpad { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); width: 100%; }
+.tp-touchpad[hidden] { display: none; }
+.tp-jump { min-width: 10rem; min-height: var(--space-16); font-size: var(--text-lg); }
 .tp-touch-hint svg { width: var(--icon-sm); height: var(--icon-sm); vertical-align: -0.15em; }
 
 /* Menus, review and scores sit over the live scene. */
@@ -139,6 +144,8 @@ kbd { font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); padding: var
 
 /* ---------- Review ------------------------------------------------------- */
 .tp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0; margin: 0 0 var(--space-6); border-top: var(--border-hairline); }
+@media (min-width: 640px) { .tp-stats--many { grid-template-columns: repeat(4, 1fr); } }
+.tp-next { margin-bottom: var(--space-6); }
 .tp-stats > div { padding: var(--space-3) var(--space-2) var(--space-3) 0; border-bottom: var(--border-hairline); }
 .tp-stats dt { font-size: var(--text-xs); color: var(--color-text-muted); }
 .tp-stats dd { margin: 0; font: var(--weight-medium) var(--text-xl)/var(--leading-snug) var(--font-heading); }
@@ -201,8 +208,9 @@ kbd { font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); padding: var
 .tp-footer__inner { max-width: var(--container-wide); margin: 0 auto; padding: var(--space-3) var(--space-8); display: flex; align-items: center; gap: var(--space-3); }
 .tp-footer img { flex: none; }
 .tp-footer p { margin: 0; }
-.tp-footer__link { margin-left: auto; flex: none; display: inline-flex; align-items: center; min-height: var(--tap-target); padding-inline: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }
-@media (max-width: 760px) { .tp-footer__inner { padding: var(--space-2) var(--space-4); } }
+.tp-footer__links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0 var(--space-2); flex: none; }
+.tp-footer__link { flex: none; display: inline-flex; align-items: center; min-height: var(--tap-target); padding-inline: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+@media (max-width: 760px) { .tp-footer__inner { padding: var(--space-2) var(--space-4); flex-wrap: wrap; } }
 
 /* ---------- Teacher guide (teacher.html) --------------------------------- */
 @media (max-width: 520px) { .tp-hide-narrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
@@ -239,3 +247,4 @@ kbd { font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); padding: var
   .tp-doc-table td { border-bottom: 0; padding-top: 0; }
   .tp-doc-table td::before { content: attr(data-label); display: block; font-weight: var(--weight-semibold); color: var(--color-text-muted); font-size: var(--text-xs); }
 }
+.tp-panel .tl-callout + p { margin-top: var(--space-4); }

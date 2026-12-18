@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tidepool Catch · Tideline Learning Studio</title>
 <meta name="description" content="Tidepool Catch: a pixel art arcade game for reviewing fractions in grades 4 and 5. Catch the shells that fit the rule.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tideline Learning Studio">
+<meta property="og:title" content="Tidepool Catch: fractions review game">
+<meta property="og:description" content="A pixel art arcade game for grade 4 and 5 fractions. Walk the hermit crab under the shells that fit the rule, then review every miss with fraction bars.">
+<meta property="og:url" content="https://jettonmeador.github.io/tideline-tidepool-catch/">
+<meta property="og:image" content="https://jettonmeador.github.io/tideline-tidepool-catch/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pixel art hermit crab with a basket on the sand of a tide pool, under sinking shells tagged with fractions, next to the words Tidepool Catch.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -51,7 +62,10 @@
   <section class="tp-stage" id="stage" tabindex="-1" aria-label="Tidepool Catch">
     <div class="tp-canvas-wrap" id="canvas-wrap">
       <canvas id="game" width="320" height="180" role="img" aria-label="Play area: a hermit crab on the sand of a tide pool, with shells sinking through the water."></canvas>
-      <p class="tp-touch-hint" id="touch-hint" hidden><svg aria-hidden="true"><use href="#i-hand"/></svg> Tap where the crab should go. Tap the crab to jump.</p>
+      <div class="tp-touchpad" id="touch-hint" hidden>
+        <p class="tp-touch-hint"><svg aria-hidden="true"><use href="#i-hand"/></svg> Tap here or in the picture to walk there.</p>
+        <button type="button" class="tl-btn tl-btn--primary tp-jump" id="btn-jump">Jump</button>
+      </div>
     </div>
 
     <!-- Title -->
@@ -100,7 +114,7 @@
         <h3 class="tl-h5">Controls</h3>
         <dl class="tp-keys">
           <dt>Move</dt><dd>Tap <kbd>←</kbd> <kbd>→</kbd> (or <kbd>A</kbd> <kbd>D</kbd>) to take a step, or hold to walk. Or click or tap where you want the crab to go, or drag.</dd>
-          <dt>Jump</dt><dd><kbd>↑</kbd>, <kbd>W</kbd> or <kbd>Space</kbd>. On a touch screen, tap the crab. Jumping catches shells sooner.</dd>
+          <dt>Jump</dt><dd><kbd>↑</kbd>, <kbd>W</kbd>, or <kbd>Space</kbd>. On a touch screen, tap the Jump button or the crab. Jumping catches shells sooner.</dd>
           <dt>Pause</dt><dd><kbd>Esc</kbd> or <kbd>P</kbd>, or the Pause button. The game also pauses when you leave the tab.</dd>
         </dl>
         <h3 class="tl-h5">Scoring</h3>
@@ -155,7 +169,8 @@
           <p class="tl-callout__title">Example</p>
           <p class="tl-callout__body" id="intro-example"></p>
         </aside>
-        <p class="tl-small" id="intro-controls">Move with the arrow keys or A and D. Jump with Up, W or Space. Press Esc to pause.</p>
+        <p class="tl-body" id="intro-lives">You have 3 bubbles. Catching a shell that does not fit pops one, and a note on screen tells you why.</p>
+        <p class="tl-small" id="intro-controls">Move with the arrow keys or A and D. Jump with Up, W, or Space. Press Esc to pause.</p>
         <div class="tl-btn-group tp-actions">
           <button type="button" class="tl-btn tl-btn--primary" id="btn-start">Start round <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
           <button type="button" class="tl-btn tl-btn--secondary" data-go="levels"><svg aria-hidden="true"><use href="#i-back"/></svg> Choose another level</button>
@@ -170,6 +185,11 @@
         <h2 class="tl-h2" tabindex="-1" id="review-title">Round over</h2>
         <p class="tl-lede" id="review-reason"></p>
         <dl class="tp-stats" id="review-stats"></dl>
+        <aside class="tl-callout tl-callout--note tp-next" id="review-next">
+          <svg aria-hidden="true"><use href="#i-arrow"/></svg>
+          <p class="tl-callout__title">Next step</p>
+          <p class="tl-callout__body" id="review-next-body"></p>
+        </aside>
         <form class="tp-entry" id="entry-form" hidden novalidate>
           <p class="tp-entry__title" id="entry-title">You made the high score table.</p>
           <div class="tp-entry__row">
@@ -234,7 +254,7 @@
   <div class="tp-footer__inner">
     <img src="assets/logo/tideline-mark.svg" alt="" width="24" height="24">
     <p class="tl-caption">Tideline Learning Studio · Tidepool Catch, fractions review for grades 4 and 5 · Scores stay on this device.</p>
-    <a class="tp-footer__link" href="teacher.html">Teacher guide</a>
+    <nav class="tp-footer__links" aria-label="Footer"><a class="tp-footer__link" href="teacher.html">Teacher guide</a></nav>
   </div>
 </footer>
 

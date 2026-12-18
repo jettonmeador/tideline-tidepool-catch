@@ -286,6 +286,8 @@ async function finishRound(page) {
     check(cu && cu.start < cu.to && cuEnd === cu.to && +cu.sr === cu.to, `the score counts up to ${cu && cu.to}, and screen readers get the final number at once`);
     s = await state(page);
     check(s.screen === "review" && s.focus === "review-title", "the review opens and its heading has focus");
+    const next = await page.evaluate(() => document.querySelector("#review-next-body").textContent.trim());
+    check(next.length > 30 && /[.]$/.test(next), `the review gives one next step ("${next}")`);
     const review = await page.evaluate(() => {
       const items = [...document.querySelectorAll(".tp-miss")];
       return {
@@ -413,6 +415,19 @@ async function finishRound(page) {
     await touch("touchEnd", 0, 0);
     await page.waitForTimeout(100);
     check((await state(page)).lift > 3, "a tap on the crab makes it jump");
+    await page.waitForTimeout(700);
+    await page.tap("#btn-jump");
+    await page.waitForTimeout(80);
+    check((await state(page)).lift > 3, "the big Jump button under the play area jumps");
+    // A wrong catch says why, on screen and to screen readers.
+    const why = await page.evaluate(() => new Promise((res) => {
+      const r = window.__tidepool.round, C = window.TPCore, Fr = window.TPFractions;
+      const bad = Fr.properFractions([2, 3, 4, 5, 6, 8]).find((f) => !Fr.isMatch(r.rule, r.target, f, r.basket) && !(r.rule === "sum" && !r.basket));
+      r.lives = 3;
+      r.shells.push({ id: 991, x: r.crab.x, y: C.crabTop(r) - 4, frac: bad || Fr.parse("1/3"), sprite: "shell_clam", speedJitter: 1, sway: 0, rest: 0, done: false, stolen: false, carried: false });
+      setTimeout(() => res(document.querySelector("#announcer").textContent), 300);
+    }));
+    check(/^Not quite\. .+ is (more|less) than .+|plus .+ is .+, not .+/.test(why), `a wrong catch explains itself ("${why}")`);
     await page.waitForTimeout(6000);
     await page.screenshot({ path: path.join(SHOTS, "phone-play-level4.png") });
     await page.tap("#btn-pause");
@@ -426,6 +441,19 @@ async function finishRound(page) {
     await axe(page, "review @390");
     await page.screenshot({ path: path.join(SHOTS, "phone-review.png"), fullPage: true });
     check(page.errors.length === 0, "no script errors", page.errors.join(" | "));
+    await ctx.close();
+  }
+  {
+    // Level 1 on a phone held upright: at most 4 shells at once.
+    const { ctx, page } = await open(browser, "phone");
+    await page.evaluate(() => window.__tidepool.start(1, 5));
+    const most = await page.evaluate(() => new Promise((res) => {
+      let most = 0; const end = performance.now() + 14000;
+      (function t() { const r = window.__tidepool.round; most = Math.max(most, r.shells.filter((s) => !s.done).length);
+        if (performance.now() < end) requestAnimationFrame(t); else res({ most, cap: r.maxShells }); })();
+    }));
+    check(most.cap === 4 && most.most <= 4 && most.most >= 3, `level 1 on a phone in portrait shows at most 4 shells (most at once: ${most.most})`);
+    await page.screenshot({ path: path.join(SHOTS, "phone-play-level1.png") });
     await ctx.close();
   }
   {
@@ -491,8 +519,26 @@ async function finishRound(page) {
     const { ctx, page } = await open(browser, size);
     const href = await page.evaluate(() => { const a = document.querySelector("#site-footer a[href='teacher.html']"); return a && a.textContent.trim(); });
     if (size === "chromebook") check(href === "Teacher guide", "the footer links to the teacher guide");
+    const metaOf = (pg) => pg.evaluate(() => {
+      const m = (sel) => { const el = document.querySelector(sel); return el && el.getAttribute("content"); };
+      const foot = document.querySelector("footer");
+      return { robots: m('meta[name="robots"]'), title: m('meta[property="og:title"]'), desc: m('meta[property="og:description"]'), image: m('meta[property="og:image"]'),
+        card: m('meta[name="twitter:card"]'), studio: !!foot && /Tideline Learning Studio/.test(foot.textContent), teacher: !!(foot && foot.querySelector('a[href="teacher.html"]')) };
+    });
+    if (size === "chromebook") {
+      const gm = await metaOf(page);
+      check(gm.robots === "noindex" && gm.title && gm.desc && /og-image\.png$/.test(gm.image) && gm.card === "summary_large_image" && gm.studio && gm.teacher,
+        "the game page has noindex, Open Graph title, description, and image, and a footer with the studio name and teacher link");
+    }
     await page.goto(URL.replace("index.html", "teacher.html"));
     await page.evaluate(() => document.fonts.ready);
+    if (size === "chromebook") {
+      const tm = await metaOf(page);
+      check(tm.robots === "noindex" && tm.title && tm.desc && /og-image\.png$/.test(tm.image) && tm.studio && tm.teacher,
+        "the teacher guide has noindex, Open Graph tags, and the same footer");
+      const img = await page.evaluate(() => new Promise((res) => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res(null); i.src = "assets/og-image.png"; }));
+      check(img && img[0] === 1200 && img[1] === 630, `the share image is 1200x630 (${img})`);
+    }
     const heads = await page.evaluate(() => [...document.querySelectorAll("main h2")].map((h) => h.textContent.trim()));
     if (size === "chromebook") check(heads.length >= 5 && /level/i.test(heads[1] || heads[0]), `the guide has its sections (${heads.slice(1).join("; ")})`);
     await axe(page, `teacher guide @${size}`);

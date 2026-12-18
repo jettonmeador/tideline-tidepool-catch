@@ -113,4 +113,6 @@ The rules above are copied from `jettonmeador/tideline-brand-kit` (CLAUDE.md, `t
 - Under reduced motion: no screen shake, no blinking or flashing, no drifting bubbles. Nothing in any mode flashes more than 3 times a second.
 - Tags and labels go through `js/layout.js`: no tag may overlap another tag or a sign, and no label may cover a tag (`tests/layout.test.js` checks every frame of many rounds).
 - `teacher.html` is the teacher guide, linked from the game footer; keep it in step with the levels and the review screen.
+- Every page keeps `<meta name="robots" content="noindex">`, the Open Graph tags, and the shared footer (studio name and a teacher guide link). Rebuild the share image with `node tools/make-og-image.cjs`.
+- `TEST-PLAN.md` lists the automated checks and the hand checks; update it when you add a check.
 - Before calling work done: `npm test`, `npm run check` and `npm run e2e`, then look at the screenshots in `docs/screenshots/` at Chromebook, desktop and phone sizes.

@@ -23,6 +23,8 @@
   var STEP = 16;           // one quick arrow-key tap walks this far
   var BANNER_SECONDS = 1.6;
   var SINK_SECONDS = 0.7;  // a missed shell sinks into the sand over this time
+  var MAX_SHELLS = 7;      // shells on screen at once
+  var PHONE_L1_SHELLS = 4; // level 1 on a phone held upright
   var RAMP = 0.5;          // shells sink 50% faster by the end of the round
 
   var LEVELS = [
@@ -38,14 +40,20 @@
 
   var SHELL_SPRITES = ["shell_conch", "shell_scallop", "shell_spiral", "shell_clam", "shell_star"];
 
+  /* How many shells may be on screen: level 1 on a phone in portrait gets
+     fewer, so a young player on a small screen is not swamped. */
+  function maxShellsFor(levelId, phonePortrait) { return levelId === 1 && phonePortrait ? PHONE_L1_SHELLS : MAX_SHELLS; }
+
   function levelById(id) { for (var i = 0; i < LEVELS.length; i++) if (LEVELS[i].id === id) return LEVELS[i]; throw new Error("No level " + id); }
 
   function createRound(opts) {
     var level = levelById(opts.level);
     var W = opts.width || 320;
     var r = F.rng(opts.seed == null ? (Date.now() & 0xffffffff) : opts.seed);
+    // Level 1 on a phone held upright: a narrow play area, so at most 4
+    // shells at once (7 elsewhere).
     var s = {
-      level: level, W: W, H: H, practice: !!opts.practice, r: r,
+      level: level, W: W, H: H, practice: !!opts.practice, r: r, maxShells: opts.maxShells || MAX_SHELLS,
       phase: "countdown", countdown: COUNTDOWN, time: 0, duration: opts.duration || ROUND_SECONDS,
       lives: START_LIVES, score: 0, combo: 0, bestCombo: 0,
       good: 0, wrong: 0, missed: 0, pairs: 0, steals: 0, bonks: 0,
@@ -103,7 +111,7 @@
 
   function spawnShell(s) {
     var r = s.r, live = liveShells(s);
-    if (live.length >= 7) return null;
+    if (live.length >= s.maxShells) return null;
     var wantMatch, warm = s.warmup > 0;
     if (warm) {
       wantMatch = true;
@@ -378,7 +386,7 @@
   }
 
   var api = {
-    H: H, COUNTDOWN: COUNTDOWN, WARM_Y: WARM_Y, STEP: STEP, SINK_SECONDS: SINK_SECONDS, SURFACE_Y: SURFACE_Y, SPAWN_Y: SPAWN_Y, RAMP: RAMP, SAND_Y: SAND_Y, CRAB_H: CRAB_H, REST_Y: REST_Y, ROUND_SECONDS: ROUND_SECONDS,
+    H: H, MAX_SHELLS: MAX_SHELLS, PHONE_L1_SHELLS: PHONE_L1_SHELLS, maxShellsFor: maxShellsFor, COUNTDOWN: COUNTDOWN, WARM_Y: WARM_Y, STEP: STEP, SINK_SECONDS: SINK_SECONDS, SURFACE_Y: SURFACE_Y, SPAWN_Y: SPAWN_Y, RAMP: RAMP, SAND_Y: SAND_Y, CRAB_H: CRAB_H, REST_Y: REST_Y, ROUND_SECONDS: ROUND_SECONDS,
     START_LIVES: START_LIVES, LEVELS: LEVELS, levelById: levelById,
     createRound: createRound, step: step, drainEvents: drainEvents, summary: summary,
     crabTop: crabTop, canCatch: canCatch, multiplier: multiplier, sinkSpeed: sinkSpeed, spawnInterval: spawnInterval,

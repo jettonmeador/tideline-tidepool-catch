@@ -141,7 +141,8 @@
             fx.popups.push({ text: "\u2713 +" + e.points, good: true, x: e.x, y: e.y - 18, t: 0, life: 0.9 });
             fx.sparkles.push({ x: e.x, y: e.y, t: 0 });
           } else {
-            fx.popups.push({ text: "\u2717 NOT QUITE", good: false, x: e.x, y: e.y - 18, t: 0, life: 1.3 });
+            // Say why, right away: "3/4 > 1/3" or "1/5+2/5=3/5".
+            fx.popups.push({ text: "\u2717 NOT QUITE", sub: whyShort(e), good: false, x: e.x, y: e.y - 18, t: 0, life: 1.8 });
             // A small shake of the crab and its basket, never under reduced motion.
             if (!reduced) { fx.shake = 0.3; if (e.rule === "sum") fx.basketShake = 0.3; }
           }
@@ -181,6 +182,15 @@
         if (fx.bubbles.length < 7 && Math.random() < dt * 1.5) fx.bubbles.push({ x: 10 + Math.random() * (W - 20), y: 150, v: 8 + Math.random() * 8, s: Math.random() < 0.5 ? 1 : 2 });
         fx.bubbles = fx.bubbles.filter(function (b) { b.y -= b.v * dt; b.x += Math.sin(b.y / 9) * 0.1; return b.y > C.SURFACE_Y - 6; });
       } else fx.bubbles = [];
+    }
+
+    function whyShort(e) {
+      if (e.rule === "sum" && e.basket) {
+        var t = F.addLike(e.basket, e.frac);
+        return F.str(e.basket) + "+" + F.str(e.frac) + "=" + F.str(t);
+      }
+      var c = F.compare(e.frac, e.target);
+      return F.str(e.frac) + (c > 0 ? " > " : c < 0 ? " < " : " = ") + F.str(e.target);
     }
 
     function clearFx() { fx.popups = []; fx.sparkles = []; fx.pops = []; fx.puffs = []; fx.bursts = []; fx.shake = 0; fx.basketShake = 0; fx.bubblePops = []; tagPrev = {}; }
@@ -294,10 +304,13 @@
         var color = p.good === true ? COL.good : p.good === false ? COL.bad : COL.ink;
         var fill = p.good === true ? COL.goodBg : p.good === false ? COL.badBg : COL.tagBg;
         var tc = textCanvas(p.text, color, 1);
-        var w = tc.aw + 6, h = PF.GH + 6;
+        var sc = p.sub ? textCanvas(p.sub, COL.ink, 1) : null;
+        var w = Math.max(tc.aw, sc ? sc.aw : 0) + 6, h = PF.GH + 6 + (sc ? PF.GH + 3 : 0);
         var r = place(p, w, h, Math.round(p.x - w / 2), Math.round(p.y - rise));
         platePx(r.x, r.y, w, h, fill, color, a);
-        ctx.globalAlpha = a; blit(tc, r.x + 3, r.y + 3); ctx.globalAlpha = 1;
+        ctx.globalAlpha = a; blit(tc, r.x + 3, r.y + 3);
+        if (sc) blit(sc, r.x + Math.round((w - sc.aw) / 2), r.y + 3 + PF.GH + 3);
+        ctx.globalAlpha = 1;
       });
       fx.bursts.forEach(function (b) {
         // Ink plate, gold words: the arcade combo call-out.
